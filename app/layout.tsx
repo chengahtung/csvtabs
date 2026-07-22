@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
   title: 'CSV to Excel Tabs — Convert Multiple CSV Files into One Excel Workbook',
   description:
-    'Free online tool to convert multiple CSV files into one Excel workbook with separate sheets (tabs). Fast, private, and runs entirely in your browser.',
+    'Free browser tool to convert multiple CSV files into one Excel workbook (.xlsx) with each CSV as its own tab/sheet. No upload, 100% private. Up to 10 files, 50MB total.',
 
   keywords: [
     'csv to excel tabs',
@@ -17,6 +17,14 @@ export const metadata: Metadata = {
     'csv to xlsx multiple sheets',
     'merge csv to excel tabs'
   ],
+
+  alternates: {
+    canonical: 'https://csvtabs.vercel.app',
+  },
+
+  authors: [{ name: 'Cheng Zhen Tung', url: 'https://github.com/chengahtung' }],
+  creator: 'Cheng Zhen Tung',
+  category: 'technology',
 
   openGraph: {
     title: 'CSV Tabs — Convert Multiple CSV Files to Excel Sheets',

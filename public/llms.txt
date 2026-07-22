@@ -1,0 +1,20 @@
+# CSV Tabs
+
+> CSV Tabs is a free, browser-based utility tool that converts multiple CSV files into a single Excel workbook (.xlsx), with each CSV placed in its own separate sheet tab. 100% private — all processing happens locally in your browser.
+
+## Core Tool
+- [CSV Tabs Tool](https://csvtabs.vercel.app): Main conversion tool — upload CSVs, customize tab names, and download compiled Excel workbook.
+
+## Key Information
+- [How It Works](https://csvtabs.vercel.app/#how-to): 3-step guide — Upload, Review & Rename, and Download Excel.
+- [About CSV Tabs](https://csvtabs.vercel.app/#about): Detailed explanation of tabs vs. vertical merging, and privacy/security guarantees.
+- [FAQ](https://csvtabs.vercel.app/#faq): Answers to common questions about CSV to Excel conversion, security, and file constraints.
+- [Privacy Policy](https://csvtabs.vercel.app/privacy): Official privacy policy detailing client-side execution.
+
+## Quick Facts
+- Free, no sign-up required.
+- Up to 10 CSV files per session (10MB each, 50MB total limit).
+- Output format: .xlsx (Excel Open XML) compatible with Microsoft Excel, Google Sheets, LibreOffice, etc.
+- No server uploads — all processing is client-side JavaScript.
+- Safe for sensitive and confidential data.
+- Built with: Next.js 15, PapaParse, SheetJS.
