@@ -1,5 +1,5 @@
 {
-  "name": "ai-studio-applet",
+  "name": "csvtabs",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,20 +10,13 @@
     "clean": "next clean"
   },
   "dependencies": {
-    "@google/genai": "^1.44.0",
-    "@hookform/resolvers": "^5.2.2",
     "@vercel/analytics": "^2.0.1",
-    "autoprefixer": "^10.4.27",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
     "lucide-react": "^1.96.0",
-    "motion": "^12.36.0",
     "next": "^16.5.3",
     "papaparse": "^5.7.2",
     "postcss": "^8.5.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.5.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {

@@ -192,7 +192,7 @@ export default function Home() {
                         : 'md:border-r'
                     }`}
                   >
-                    {isLast && <span className="fill-handle !right-0 !bottom-0" aria-hidden="true" />}
+                    {isLast && <span className="fill-handle right-0! bottom-0!" aria-hidden="true" />}
                     <div className="flex items-center gap-3">
                       <span
                         className={`size-11 flex-none inline-flex items-center justify-center ${
@@ -227,7 +227,7 @@ export default function Home() {
           <p className="mt-4 leading-[1.7] text-stone-600">
             Most &quot;CSV combiner&quot; tools merge your data vertically, stacking every file&apos;s rows into one long list. CSV Tabs imports each file into its own worksheet instead, which is ideal for monthly reports, data split by category, or distinct datasets you want together in one file.
           </p>
-          <div id="privacy-note" className="relative mt-7 border border-green-300 bg-white px-5 py-4">
+          <div className="relative mt-7 border border-green-300 bg-white px-5 py-4">
             <span aria-hidden="true" className="absolute -top-px -right-px size-0 border-t-[14px] border-l-[14px] border-t-green-600 border-l-transparent" />
             <p className="font-mono text-xs text-stone-600">Note · on cell A1</p>
             <h3 className="mt-2 text-lg font-semibold text-green-900">100% private and secure</h3>

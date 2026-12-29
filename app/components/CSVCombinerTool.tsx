@@ -16,7 +16,6 @@ const CONFIG = {
   maxFiles: 10,
   maxFileSizeMB: 10,
   maxTotalSizeMB: 50,
-  allowedExtensions: ['csv'],
   maxSheetNameLength: 31,
   defaultExcelFilename: 'Combined_csvTabs',
   excelForbiddenCharsRegex: /[\\\/\?\*\[\]:]/g,
@@ -49,12 +48,12 @@ interface CSVCombinerToolProps {
   onFilesChange?: (files: SelectedFile[]) => void;
 }
 
-const formatBytes = (bytes: number, decimals = 0) => {
-  if (!+bytes) return '0 B';
-  const k = 1024;
+/** 60 B, 214 KB, 9.8 MB */
+const formatBytes = (bytes: number) => {
+  if (!bytes) return '0 B';
   const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(i >= 2 ? 1 : decimals))} ${sizes[i]}`;
+  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), sizes.length - 1);
+  return `${parseFloat((bytes / 1024 ** i).toFixed(i >= 2 ? 1 : 0))} ${sizes[i]}`;
 };
 
 export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
@@ -65,12 +64,16 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'error' | 'success'>('error');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isFull = files.length >= CONFIG.maxFiles;
   const canGenerate = files.length > 0 && !!filename.trim() && !isGenerating;
 
   useEffect(() => {
     trackEvent('page_view');
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
@@ -81,7 +84,9 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
     setToastMessage(msg);
     setToastType(type);
     if (type === 'error') trackEvent('validation_error', { reason: msg });
-    setTimeout(() => setToastMessage(null), 5000);
+    // Restart the timer so an older toast's timeout can't close a newer one early.
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToastMessage(null), 5000);
   };
 
   const resolveTabName = (originalName: string, existingNames: string[], index: number): string | null => {
@@ -174,7 +179,8 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
 
   const onDragLeave = (e: React.DragEvent) => {
     e.preventDefault();
-    setIsDragging(false);
+    // Ignore leaves into child elements; only reset when the pointer exits the converter.
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
   };
 
   const onDrop = (e: React.DragEvent) => {
@@ -291,8 +297,15 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
         )}
       </div>
 
-      {/* The converter, drawn as a selected cell range */}
-      <div className="relative border-2 border-green-600 bg-white">
+      {/* The converter, drawn as a selected cell range. The whole range accepts
+          dropped files: a disabled button gets no drag events, and an unhandled
+          drop would make the browser open the file and leave the page. */}
+      <div
+        className="relative border-2 border-green-600 bg-white"
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+      >
         <span className="fill-handle" aria-hidden="true" />
 
         <input
@@ -310,10 +323,7 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
         {/* Drop zone */}
         <button
           type="button"
-          onClick={() => !isFull && fileInputRef.current?.click()}
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDrop={onDrop}
+          onClick={() => fileInputRef.current?.click()}
           disabled={isFull}
           className={`w-full flex items-center gap-4 p-5 text-left border-b border-dashed transition-colors duration-150 ${
             isFull
@@ -347,12 +357,12 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
         </button>
 
         {/* File table */}
-        <table className="w-full border-collapse text-sm">
+        <table className="w-full table-fixed border-collapse text-sm">
           <caption className="sr-only">Selected CSV files and the sheet tab each one becomes</caption>
           <thead>
             <tr className="bg-stone-50 text-left font-mono text-xs text-stone-600">
-              <th scope="col" className="px-3.5 py-2 font-medium border-b border-stone-200">file</th>
-              <th scope="col" className="px-3.5 py-2 font-medium border-b border-stone-200 hidden sm:table-cell">size</th>
+              <th scope="col" className="w-[38%] px-3.5 py-2 font-medium border-b border-stone-200">file</th>
+              <th scope="col" className="w-[68px] px-3.5 py-2 font-medium border-b border-stone-200 hidden sm:table-cell">size</th>
               <th scope="col" className="px-3.5 py-2 font-medium border-b border-stone-200">→ sheet tab</th>
               <th scope="col" className="w-11 border-b border-stone-200"><span className="sr-only">Remove</span></th>
             </tr>
@@ -367,13 +377,13 @@ export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
             ) : (
               files.map((file) => (
                 <tr key={file.id} className="group hover:bg-stone-50 transition-colors duration-150">
-                  <td className="px-3.5 h-11 border-b border-cell-line font-medium text-stone-900 max-w-0">
+                  <td className="px-3.5 h-11 border-b border-cell-line font-medium text-stone-900">
                     <span className="block truncate" title={file.originalName}>{file.originalName}</span>
                   </td>
                   <td className="px-3.5 border-b border-cell-line font-mono text-[13px] text-stone-600 whitespace-nowrap hidden sm:table-cell">
                     {formatBytes(file.size)}
                   </td>
-                  <td className="px-3.5 border-b border-cell-line font-mono text-[13px] text-green-700 max-w-0">
+                  <td className="px-3.5 border-b border-cell-line font-mono text-[13px] text-green-700">
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="truncate" title={file.resolvedTabName}>{file.resolvedTabName}</span>
                       {file.status === 'Parsing Error' && (
