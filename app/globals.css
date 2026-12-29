@@ -1,1 +1,91 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* CSV Tabs design tokens: spreadsheet look, brand green from the logo,
+   warm stone neutrals, IBM Plex Sans + Plex Mono. */
+@theme {
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-sheet: #f4faf6;
+  --color-cell-line: #f0efed;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    @apply bg-white text-stone-900 font-sans;
+  }
+
+  ::selection {
+    @apply bg-green-200 text-green-950;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-green-600;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  summary {
+    list-style: none;
+    cursor: pointer;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  /* The faint green spreadsheet grid behind the hero */
+  .bg-sheet-grid {
+    background-color: var(--color-sheet);
+    background-image:
+      linear-gradient(to right, rgb(22 163 74 / 0.12) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(22 163 74 / 0.12) 1px, transparent 1px);
+    background-size: 44px 28px;
+  }
+
+  /* Cell lines inside the workbook window */
+  .bg-cell-grid {
+    background-image:
+      linear-gradient(to right, var(--color-cell-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-cell-line) 1px, transparent 1px);
+    background-size: 12.5% 36px;
+  }
+
+  /* Row-number gutter lines, 36px rows */
+  .bg-row-lines {
+    background-image: linear-gradient(to bottom, transparent 35px, #e7e5e4 35px);
+    background-size: 100% 36px;
+  }
+
+  /* Excel's fill handle on a selected range */
+  .fill-handle {
+    @apply absolute -right-1.5 -bottom-1.5 size-[11px] border-2 border-white bg-green-600;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

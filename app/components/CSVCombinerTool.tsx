@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  UploadCloud, 
-  FileText, 
-  X, 
-  AlertCircle, 
-  CheckCircle2, 
-  Loader2, 
-  Download, 
+import {
+  CloudUpload,
+  X,
+  CircleAlert,
+  CircleCheck,
+  LoaderCircle,
+  Download,
 } from 'lucide-react';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
@@ -40,7 +39,25 @@ interface FileEntry {
   data?: any[];
 }
 
-export function CSVCombinerTool() {
+export interface SelectedFile {
+  name: string;
+  size: number;
+}
+
+interface CSVCombinerToolProps {
+  /** Called whenever the selected files change (used by the workbook window chrome). */
+  onFilesChange?: (files: SelectedFile[]) => void;
+}
+
+const formatBytes = (bytes: number, decimals = 0) => {
+  if (!+bytes) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(i >= 2 ? 1 : decimals))} ${sizes[i]}`;
+};
+
+export function CSVCombinerTool({ onFilesChange }: CSVCombinerToolProps) {
   const [files, setFiles] = useState<FileEntry[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [filename, setFilename] = useState(CONFIG.defaultExcelFilename);
@@ -49,9 +66,16 @@ export function CSVCombinerTool() {
   const [toastType, setToastType] = useState<'error' | 'success'>('error');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const isFull = files.length >= CONFIG.maxFiles;
+  const canGenerate = files.length > 0 && !!filename.trim() && !isGenerating;
+
   useEffect(() => {
     trackEvent('page_view');
   }, []);
+
+  useEffect(() => {
+    onFilesChange?.(files.map((f) => ({ name: f.originalName, size: f.size })));
+  }, [files, onFilesChange]);
 
   const showToast = (msg: string, type: 'error' | 'success' = 'error') => {
     setToastMessage(msg);
@@ -85,12 +109,12 @@ export function CSVCombinerTool() {
     let currentTotalSize = files.reduce((sum, f) => sum + f.size, 0);
     const existingNames = files.map(f => f.resolvedTabName);
     const existingOriginalNames = files.map(f => f.originalName.toLowerCase());
-    
+
     const validEntries: FileEntry[] = [];
 
     for (let i = 0; i < newFiles.length; i++) {
       const file = newFiles[i];
-      
+
       if (files.length + validEntries.length >= CONFIG.maxFiles) {
         showToast(`You've reached the maximum of ${CONFIG.maxFiles} files. Remove a file to add more.`);
         break;
@@ -145,9 +169,7 @@ export function CSVCombinerTool() {
 
   const onDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    if (files.length < CONFIG.maxFiles) {
-      setIsDragging(true);
-    }
+    if (!isFull) setIsDragging(true);
   };
 
   const onDragLeave = (e: React.DragEvent) => {
@@ -158,9 +180,7 @@ export function CSVCombinerTool() {
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    
-    if (files.length >= CONFIG.maxFiles) return;
-    
+    if (isFull) return;
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       handleFiles(Array.from(e.dataTransfer.files));
     }
@@ -179,20 +199,11 @@ export function CSVCombinerTool() {
     setFiles(prev => prev.filter(f => f.id !== id));
   };
 
-  const formatBytes = (bytes: number, decimals = 2) => {
-    if (!+bytes) return '0 Bytes';
-    const k = 1024;
-    const dm = decimals < 0 ? 0 : decimals;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-  };
-
   const generateExcel = async () => {
     if (files.length === 0) return;
-    
+
     setIsGenerating(true);
-    
+
     try {
       const parsedFiles = await Promise.all(files.map(fileEntry => {
         return new Promise<FileEntry>((resolve) => {
@@ -225,7 +236,7 @@ export function CSVCombinerTool() {
             ["Error: This file could not be parsed. It may be corrupted or in an unsupported format."]
           ]);
         } else if (fileEntry.status === 'Empty' && (!fileEntry.data || fileEntry.data.length === 0)) {
-           ws = XLSX.utils.aoa_to_sheet([[]]);
+          ws = XLSX.utils.aoa_to_sheet([[]]);
         } else {
           ws = XLSX.utils.json_to_sheet(fileEntry.data || []);
         }
@@ -234,15 +245,15 @@ export function CSVCombinerTool() {
 
       const finalFilename = (filename.trim() || CONFIG.defaultExcelFilename).replace(CONFIG.excelForbiddenCharsRegex, '');
       XLSX.writeFile(wb, `${finalFilename}.xlsx`);
-      
-      showToast('✓ Downloaded!', 'success');
-      trackEvent('excel_downloaded', { 
-        fileCount: files.length, 
-        totalSizeMB: files.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024) 
+
+      showToast(`${finalFilename}.xlsx downloaded`, 'success');
+      trackEvent('excel_downloaded', {
+        fileCount: files.length,
+        totalSizeMB: files.reduce((sum, f) => sum + f.size, 0) / (1024 * 1024)
       });
-      
+
       setFiles(parsedFiles.map(f => ({...f, data: undefined})));
-      
+
     } catch (error) {
       console.error(error);
       showToast('Something went wrong while creating your Excel file. Please try again. If the problem persists, try with fewer files.');
@@ -254,194 +265,184 @@ export function CSVCombinerTool() {
   return (
     <>
       {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 animate-in fade-in slide-in-from-top-4 duration-300">
-          <div className={`px-4 py-3 rounded-lg shadow-lg flex items-center gap-3 max-w-md w-full ${
-            toastType === 'success' ? 'bg-emerald-50 text-emerald-900 border border-emerald-200' : 'bg-red-50 text-red-900 border border-red-200'
-          }`}>
-            {toastType === 'success' ? <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> : <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />}
-            <p className="text-sm font-medium">{toastMessage}</p>
-            <button onClick={() => setToastMessage(null)} className="ml-auto text-slate-400 hover:text-slate-600 cursor-pointer">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main Tool Container */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8 mb-16">
-        {/* Drop Zone */}
-        <div className="mb-8">
-          <input
-            type="file"
-            multiple
-            accept=".csv"
-            className="hidden"
-            ref={fileInputRef}
-            onChange={onFileInputChange}
-            disabled={files.length >= CONFIG.maxFiles}
-          />
-          
+      <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[min(28rem,calc(100%-2rem))]" aria-live="polite">
+        {toastMessage && (
           <div
-            onDragOver={onDragOver}
-            onDragLeave={onDragLeave}
-            onDrop={onDrop}
-            onClick={() => files.length < CONFIG.maxFiles && fileInputRef.current?.click()}
-            className={`
-              relative overflow-hidden rounded-2xl border-2 border-dashed transition-all duration-200 ease-in-out
-              flex flex-col items-center justify-center p-10 md:p-16 text-center
-              ${files.length >= CONFIG.maxFiles 
-                ? 'bg-slate-50 border-slate-200 cursor-not-allowed opacity-70' 
-                : isDragging 
-                  ? 'bg-blue-50 border-blue-400 scale-[1.02]' 
-                  : 'bg-slate-50 border-slate-300 hover:border-blue-400 hover:bg-blue-50/50 cursor-pointer'
-              }
-            `}
+            role={toastType === 'error' ? 'alert' : 'status'}
+            className={`flex items-center gap-3 px-4 py-3 border shadow-lg animate-in fade-in slide-in-from-top-4 duration-300 ${
+              toastType === 'success'
+                ? 'bg-green-50 text-green-900 border-green-300'
+                : 'bg-red-50 text-red-900 border-red-200'
+            }`}
           >
-            {files.length >= CONFIG.maxFiles ? (
-              <div className="flex flex-col items-center">
-                <div className="w-16 h-16 rounded-full bg-slate-200 flex items-center justify-center mb-4">
-                  <AlertCircle className="w-8 h-8 text-slate-500" />
-                </div>
-                <h3 className="text-xl font-semibold text-slate-700 mb-2">Maximum Files Reached</h3>
-                <p className="text-slate-500">Remove a file to add more.</p>
-              </div>
-            ) : (
-              <div className="flex flex-col items-center">
-                <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4 transition-colors ${isDragging ? 'bg-blue-100 text-blue-600' : 'bg-white shadow-sm text-slate-500 border border-slate-100'}`}>
-                  <UploadCloud className="w-8 h-8" />
-                </div>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2 hidden md:block">
-                  Drag & drop CSV files here
-                </h3>
-                <h3 className="text-xl font-semibold text-slate-900 mb-2 md:hidden">
-                  Tap to select CSV files
-                </h3>
-                <p className="text-slate-500 mb-4 hidden md:block">or click to browse from your computer</p>
-                
-                <div className="flex flex-col items-center gap-2 mt-2">
-                  <div className="flex items-center gap-2 text-sm font-medium text-slate-500 bg-white shadow-sm border border-slate-200 px-3 py-1 rounded-full">
-                    <span>{files.length} / {CONFIG.maxFiles} files</span>
-                  </div>
-                  <p className="text-xs text-slate-400 font-medium">Max total upload size: {CONFIG.maxTotalSizeMB}MB</p>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* File List */}
-        {files.length > 0 && (
-          <div className="mb-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            <div className="flex items-center justify-between mb-3 px-1">
-              <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
-                Selected Files ({files.length})
-              </h2>
-              <span className="text-xs text-slate-400 flex items-center gap-1">
-                <AlertCircle className="w-3 h-3" /> Tab names limited to 31 chars
-              </span>
-            </div>
-            
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <ul className="divide-y divide-slate-100">
-                {files.map((file) => (
-                  <li key={file.id} className="p-4 flex items-center gap-4 hover:bg-slate-50 transition-colors group">
-                    <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center shrink-0 text-blue-600">
-                      <FileText className="w-5 h-5" />
-                    </div>
-                    
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <p className="text-sm font-medium text-slate-900 truncate">
-                          {file.originalName}
-                        </p>
-                        <span className="text-xs text-slate-400 shrink-0">
-                          ({formatBytes(file.size)})
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded border border-slate-200 truncate">
-                          Tab: {file.resolvedTabName}
-                        </span>
-                        
-                        {file.status === 'Parsing Error' && (
-                          <span className="text-[10px] uppercase tracking-wider font-bold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">
-                            Parsing Error
-                          </span>
-                        )}
-                        {file.status === 'Empty' && (
-                          <span className="text-[10px] uppercase tracking-wider font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
-                            Empty
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeFile(file.id);
-                      }}
-                      className="w-8 h-8 rounded-full flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 cursor-pointer"
-                      aria-label="Remove file"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {toastType === 'success'
+              ? <CircleCheck className="size-5 text-green-700 shrink-0" aria-hidden="true" />
+              : <CircleAlert className="size-5 text-red-600 shrink-0" aria-hidden="true" />}
+            <p className="text-sm font-medium">{toastMessage}</p>
+            <button
+              type="button"
+              onClick={() => setToastMessage(null)}
+              aria-label="Dismiss message"
+              className="ml-auto -mr-2 size-9 shrink-0 inline-flex items-center justify-center text-stone-500 hover:text-stone-800 cursor-pointer"
+            >
+              <X className="size-4" />
+            </button>
           </div>
         )}
+      </div>
 
-        {/* Action Area */}
-        <div className="bg-slate-50 border border-slate-200 rounded-xl p-5">
-          <div className="flex flex-col md:flex-row gap-4 items-end">
-            <div className="flex-1 w-full">
-              <label htmlFor="filename" className="block text-sm font-medium text-slate-700 mb-2">
-                Excel Filename
-              </label>
-              <div className="relative">
-                <input
-                  type="text"
-                  id="filename"
-                  value={filename}
-                  onChange={(e) => setFilename(e.target.value)}
-                  className="w-full pl-4 pr-12 py-3 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all text-slate-900 font-medium shadow-sm"
-                  placeholder="Combined_csvTabs"
-                />
-                <div className="absolute inset-y-0 right-0 flex items-center pr-4 pointer-events-none">
-                  <span className="text-slate-400 font-medium">.xlsx</span>
-                </div>
-              </div>
+      {/* The converter, drawn as a selected cell range */}
+      <div className="relative border-2 border-green-600 bg-white">
+        <span className="fill-handle" aria-hidden="true" />
+
+        <input
+          id="csv-file-input"
+          type="file"
+          multiple
+          accept=".csv"
+          className="sr-only"
+          tabIndex={-1}
+          ref={fileInputRef}
+          onChange={onFileInputChange}
+          disabled={isFull}
+        />
+
+        {/* Drop zone */}
+        <button
+          type="button"
+          onClick={() => !isFull && fileInputRef.current?.click()}
+          onDragOver={onDragOver}
+          onDragLeave={onDragLeave}
+          onDrop={onDrop}
+          disabled={isFull}
+          className={`w-full flex items-center gap-4 p-5 text-left border-b border-dashed transition-colors duration-150 ${
+            isFull
+              ? 'bg-stone-50 border-stone-300 cursor-not-allowed'
+              : isDragging
+                ? 'bg-green-100 border-green-500 cursor-copy'
+                : 'bg-green-50 border-green-300 hover:bg-green-100/70 cursor-pointer'
+          }`}
+        >
+          <span
+            className={`size-11 flex-none inline-flex items-center justify-center border bg-white ${
+              isFull ? 'border-stone-200 text-stone-500' : 'border-green-200 text-green-700'
+            }`}
+          >
+            {isFull ? <CircleAlert className="size-[22px]" aria-hidden="true" /> : <CloudUpload className="size-[22px]" aria-hidden="true" />}
+          </span>
+          <span className="flex-1 min-w-0">
+            <span className="block text-base font-semibold text-stone-900">
+              {isFull
+                ? 'Maximum of 10 files reached'
+                : isDragging
+                  ? 'Drop to add your CSV files'
+                  : <>Drop CSV files here, or <span className="text-green-700 underline underline-offset-[3px]">browse</span></>}
+            </span>
+            <span className="block mt-0.5 text-[13px] text-stone-600">
+              {isFull
+                ? 'Remove a file to add more.'
+                : `${files.length} / ${CONFIG.maxFiles} files · ${CONFIG.maxFileSizeMB} MB each · ${CONFIG.maxTotalSizeMB} MB total`}
+            </span>
+          </span>
+        </button>
+
+        {/* File table */}
+        <table className="w-full border-collapse text-sm">
+          <caption className="sr-only">Selected CSV files and the sheet tab each one becomes</caption>
+          <thead>
+            <tr className="bg-stone-50 text-left font-mono text-xs text-stone-600">
+              <th scope="col" className="px-3.5 py-2 font-medium border-b border-stone-200">file</th>
+              <th scope="col" className="px-3.5 py-2 font-medium border-b border-stone-200 hidden sm:table-cell">size</th>
+              <th scope="col" className="px-3.5 py-2 font-medium border-b border-stone-200">→ sheet tab</th>
+              <th scope="col" className="w-11 border-b border-stone-200"><span className="sr-only">Remove</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {files.length === 0 ? (
+              <tr>
+                <td colSpan={4} className="px-3.5 h-[52px] border-b border-stone-200 text-[13px] text-stone-600">
+                  No files yet. Each CSV you add becomes its own sheet tab.
+                </td>
+              </tr>
+            ) : (
+              files.map((file) => (
+                <tr key={file.id} className="group hover:bg-stone-50 transition-colors duration-150">
+                  <td className="px-3.5 h-11 border-b border-cell-line font-medium text-stone-900 max-w-0">
+                    <span className="block truncate" title={file.originalName}>{file.originalName}</span>
+                  </td>
+                  <td className="px-3.5 border-b border-cell-line font-mono text-[13px] text-stone-600 whitespace-nowrap hidden sm:table-cell">
+                    {formatBytes(file.size)}
+                  </td>
+                  <td className="px-3.5 border-b border-cell-line font-mono text-[13px] text-green-700 max-w-0">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="truncate" title={file.resolvedTabName}>{file.resolvedTabName}</span>
+                      {file.status === 'Parsing Error' && (
+                        <span className="shrink-0 px-1.5 py-px text-[11px] font-sans font-semibold bg-red-100 text-red-800">parse error</span>
+                      )}
+                      {file.status === 'Empty' && (
+                        <span className="shrink-0 px-1.5 py-px text-[11px] font-sans font-semibold bg-amber-100 text-amber-900">empty</span>
+                      )}
+                    </span>
+                  </td>
+                  <td className="border-b border-cell-line">
+                    <button
+                      type="button"
+                      onClick={() => removeFile(file.id)}
+                      aria-label={`Remove ${file.originalName}`}
+                      className="size-11 inline-flex items-center justify-center text-stone-500 hover:text-red-700 hover:bg-red-50 transition-colors duration-150 cursor-pointer"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+
+        {/* Workbook name + generate */}
+        <div className="flex flex-wrap items-end gap-2.5 px-3.5 py-4">
+          <div className="flex-[1_1_200px] min-w-0">
+            <label htmlFor="filename" className="block mb-1.5 font-mono text-xs text-stone-600">
+              workbook name
+            </label>
+            <div className="flex items-center h-11 border border-stone-400 bg-white focus-within:border-green-600 focus-within:ring-2 focus-within:ring-green-600/25">
+              <input
+                type="text"
+                id="filename"
+                value={filename}
+                onChange={(e) => setFilename(e.target.value)}
+                placeholder={CONFIG.defaultExcelFilename}
+                className="flex-1 min-w-0 h-full px-3 bg-transparent text-[15px] font-medium text-stone-900 outline-none"
+              />
+              <span className="pr-3 font-mono text-[13px] text-stone-600">.xlsx</span>
             </div>
-            
-            <button
-              onClick={generateExcel}
-              disabled={files.length === 0 || isGenerating || !filename.trim()}
-              className={`
-                w-full md:w-auto px-8 py-3 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer
-                ${files.length === 0 || !filename.trim()
-                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                  : isGenerating
-                    ? 'bg-blue-600 text-white opacity-80 cursor-wait'
-                    : 'bg-blue-600 text-white hover:bg-blue-700 hover:shadow-md active:scale-[0.98]'
-                }
-              `}
-            >
-              {isGenerating ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                <>
-                  <Download className="w-5 h-5" />
-                  Generate Excel
-                </>
-              )}
-            </button>
           </div>
+
+          <button
+            type="button"
+            onClick={generateExcel}
+            disabled={!canGenerate}
+            className={`h-11 flex-none inline-flex items-center gap-2 px-5 text-[15px] font-semibold transition-colors duration-150 ${
+              canGenerate
+                ? 'bg-green-700 text-white hover:bg-green-800 active:translate-y-px cursor-pointer'
+                : isGenerating
+                  ? 'bg-green-700 text-white opacity-80 cursor-wait'
+                  : 'bg-stone-200 text-stone-500 cursor-not-allowed'
+            }`}
+          >
+            {isGenerating ? (
+              <>
+                <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
+                Generating…
+              </>
+            ) : (
+              <>
+                <Download className="size-4" aria-hidden="true" />
+                Generate Excel
+              </>
+            )}
+          </button>
         </div>
       </div>
     </>

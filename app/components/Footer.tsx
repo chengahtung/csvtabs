@@ -1,36 +1,52 @@
 'use client';
 
+import Link from 'next/link';
 import React from 'react';
 import { Logo } from '@/lib/LogoComponent';
+import { openBugReport } from '@/app/components/Header';
+
+const linkClass = 'text-stone-600 hover:text-stone-900 transition-colors duration-150';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
 
-  const handleBugReport = () => {
-    const safeUrl = window.location.origin + window.location.pathname;
-    const url = `https://docs.google.com/forms/d/e/1FAIpQLScGfjYKFXuTmqNwC-lKpZX_aNRYlZ1EV8wMx1ZO3hXf_Kvutw/viewform?usp=pp_url&entry.1011504990=${encodeURIComponent(window.navigator.userAgent)}&entry.235553531=${encodeURIComponent(safeUrl)}`;
-    window.open(url, '_blank');
-  };
-
   return (
-    <footer className="bg-slate-50 border-t border-slate-200 py-12 mt-16">
-      <div className="max-w-5xl mx-auto px-4 flex flex-col items-center justify-center gap-6">
-        <a href="/" className="flex items-center gap-2 font-bold text-xl text-slate-800 opacity-80 hover:opacity-100 transition-opacity">
-          <Logo size="md" />
-          <span>CSV Tabs</span>
-        </a>
-        
-        <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4 text-sm font-medium text-slate-600">
-          <a href="/" className="hover:text-blue-600 transition-colors">Home</a>
-          <a href="#how-to" className="hover:text-blue-600 transition-colors">How to Use</a>
-          <a href="#about" className="hover:text-blue-600 transition-colors">About</a>
-          <a href="/privacy" className="hover:text-blue-600 transition-colors">Privacy Policy</a>
-          <button onClick={handleBugReport} className="hover:text-blue-600 transition-colors cursor-pointer">Report a bug</button>
+    <footer className="mt-28 border-t border-stone-200 bg-stone-50">
+      <div className="max-w-[1232px] mx-auto px-4 sm:px-6 pt-12 pb-8 flex flex-wrap justify-between gap-8">
+        <div className="max-w-[360px]">
+          <Link href="/" className="inline-flex items-center gap-2.5 font-bold text-lg text-stone-900">
+            <Logo size="md" />
+            <span>CSV Tabs</span>
+          </Link>
+          <p className="mt-3.5 text-[15px] leading-relaxed text-stone-600">
+            Turn many CSV files into one Excel workbook, one tab per file. Free, and it all runs in your browser.
+          </p>
         </div>
-        
-        <div className="text-slate-500 text-sm mt-4 text-center space-y-2">
+
+        <nav aria-label="Footer" className="grid grid-cols-2 content-start gap-x-14 gap-y-3 text-[15px]">
+          <Link href="/" className={linkClass}>Home</Link>
+          <Link href="/#how-to" className={linkClass}>How it works</Link>
+          <Link href="/#about" className={linkClass}>About</Link>
+          <Link href="/#faq" className={linkClass}>FAQ</Link>
+          <Link href="/privacy" className={linkClass}>Privacy policy</Link>
+          <button type="button" onClick={openBugReport} className={`${linkClass} text-left cursor-pointer`}>
+            Report a bug
+          </button>
+        </nav>
+      </div>
+
+      <div className="max-w-[1232px] mx-auto px-4 sm:px-6 pt-5 pb-8">
+        <div className="border-t border-stone-200 pt-5 flex flex-wrap justify-between gap-2 text-sm text-stone-600">
           <p>&copy; {currentYear} CSV Tabs. All rights reserved.</p>
-          <p>Created by <a href="https://github.com/chengahtung" className="text-slate-700 hover:text-blue-600 transition-colors font-medium underline underline-offset-4">Cheng Zhen Tung</a>.</p>
+          <p>
+            Created by{' '}
+            <a
+              href="https://github.com/chengahtung"
+              className="font-semibold text-stone-700 underline underline-offset-4 hover:text-green-700"
+            >
+              Cheng Zhen Tung
+            </a>
+          </p>
         </div>
       </div>
     </footer>
